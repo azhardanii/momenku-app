@@ -137,6 +137,20 @@ function gingham(x, w, h) {
   noise(x, w, h, 12, 5)
 }
 
+function stars(x, w, h) {
+  const g = x.createLinearGradient(0, 0, w * 0.4, h)
+  g.addColorStop(0, '#0b1030'); g.addColorStop(0.55, '#2a2358'); g.addColorStop(1, '#0d1129')
+  x.fillStyle = g; x.fillRect(0, 0, w, h)
+  blotches(x, w, h, 61, 26, 0.1, '10,8,40', '170,110,220')
+  const r = rng(29), u = Math.max(w, h) / 1500
+  for (let i = 0; i < 420; i++) {
+    const big = i % 40 === 0, s = (big ? 2.6 : 0.5 + r() * 1.3) * u
+    x.fillStyle = `rgba(255,${235 + r() * 20},${215 + r() * 40},${big ? 0.95 : 0.25 + r() * 0.6})`
+    x.beginPath(); x.arc(r() * w, r() * h, s, 0, 7); x.fill()
+  }
+  noise(x, w, h, 7, 5)
+}
+
 function sky(x, w, h) {
   const g = x.createLinearGradient(0, 0, 0, h)
   g.addColorStop(0, '#8fb2e0'); g.addColorStop(0.55, '#d8cfe0'); g.addColorStop(1, '#f3cdb8')
@@ -152,6 +166,7 @@ export const BACKDROPS = {
   gingham: { label: 'Gingham', draw: gingham },
   catur: { label: 'Catur', draw: checks('#f1eee8', '#1b1a19', 12) },
   langit: { label: 'Langit', draw: sky },
+  bintang: { label: 'Bintang', draw: stars },
   merah: { label: 'Merah', draw: flat('#b3101c') },
   kuning: { label: 'Kuning', draw: flat('#e6bd2c') },
   putih: { label: 'Putih', draw: flat('#efece6') },

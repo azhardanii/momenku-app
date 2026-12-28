@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { poses, ropeY } from './motion.js'
+import { poses, ropeY, SLOT_Y } from './motion.js'
 
 const VIEW_H = 10                       // world units across the stage height at z = 0
 const FOV = 28
@@ -25,6 +25,18 @@ const FIT = {
   spiral:   { h: 4.3,  maxW: 3.7, ref: 7,   s: 1,    y: -0.6 },
   dinding:  { h: 3.7,  maxW: 3.7, ref: 6,   s: 1,    y: -0.3 },
   rolodeks: { h: 5.6,  maxW: 6.4, ref: 7.6, s: 1,    y: -0.9 },
+  kocok:    { h: 6.2,  maxW: 5.2, ref: 7.4, s: 1,    y: -0.7 },
+  buku:     { h: 5.6,  maxW: 3.8, ref: 8.3, s: 1,    y: -0.4 },
+  hujan:    { h: 5.8,  maxW: 5,   ref: 6.8, s: 1,    y: -0.4 },
+  slot:     { h: 3.7,  maxW: 2.4, ref: 7.8, s: 1,    y: -0.4 },
+  globe:    { h: 2.3,  maxW: 2.1, ref: 7.8, s: 1,    y: -0.5 },
+  kubus:    { h: 5.8,  maxW: 5,   ref: 8,   s: 1,    y: -0.5 },
+  orbit:    { h: 5,    maxW: 4.2, ref: 7.4, s: 1,    y: -0.4 },
+  ledak:    { h: 6,    maxW: 5.2, ref: 7,   s: 1,    y: -0.4 },
+  angin:    { h: 5.8,  maxW: 5,   ref: 6.8, s: 1,    y: -0.4 },
+  zoom:     { h: 6.8,  maxW: 6,   ref: 7.4, s: 1,    y: -0.5 },
+  cetak:    { h: 5.2,  maxW: 4.6, ref: 7,   s: 1,    y: -0.1 },
+  mozaik:   { h: 4.5,  maxW: 4,   ref: 6,   s: 1,    y: -0.6 },
 }
 
 export const FILTERS = {
@@ -62,12 +74,13 @@ void main(){
 const CARD_FRAG = /* glsl */`
 precision highp float;
 uniform vec2 uSize, uWin, uTex, uPan; uniform float uWinY, uRadius, uSoft, uAlpha, uExposure, uGlare, uGlarePos, uEdge;
-uniform float uPaperK, uCapY, uSeed, uSat, uCon, uFade, uGrain, uGloss;
+uniform float uDevelop, uClip, uPaperK, uCapY, uSeed, uSat, uCon, uFade, uGrain, uGloss;
 uniform vec3 uPaper, uTint, uInk;
 uniform sampler2D map, paper, caption;
 varying vec2 vP; varying vec3 vN;
 ${COLOR}
 void main(){
+  if (vP.y < uClip) discard;
   float d = sdBox(vP, uSize * 0.5, uRadius);
   float aa = max(fwidth(d) * 0.75, 1e-4) + uSoft;
   float a = 1.0 - smoothstep(-aa, aa, d);
@@ -104,6 +117,8 @@ void main(){
     ph = (ph - 0.5) * uCon + 0.5;
     ph = ph * (1.0 - uFade) + uFade * vec3(1.0, 0.97, 0.92) * 0.9;
     ph += (hash12(floor(uv * 900.0) + uSeed) - 0.5) * uGrain;
+    // an instant print starts as a dull grey-green and gains its colours
+    ph = mix(vec3(0.30, 0.33, 0.31) + 0.08 * l * uDevelop, ph, uDevelop);
     ph = toLin(ph);
 
     // recessed window: shadow from the frame on the upper left, thin light lip below
@@ -129,10 +144,11 @@ void main(){
 
 const SHADOW_FRAG = /* glsl */`
 precision highp float;
-uniform vec2 uSize; uniform float uRadius, uSoft, uAlpha;
+uniform vec2 uSize; uniform float uRadius, uSoft, uAlpha, uClip;
 varying vec2 vP; varying vec3 vN;
 ${COLOR}
 void main(){
+  if (vP.y < uClip) discard;
   float d = sdBox(vP, uSize * 0.5, uRadius + uSoft * 0.5);
   float a = 1.0 - smoothstep(-uSoft, uSoft, d);
   gl_FragColor = vec4(0.0, 0.0, 0.0, a * a * uAlpha);
@@ -159,6 +175,36 @@ void main(){
   c *= 1.0 - 0.6 * (1.0 - smoothstep(0.004, 0.012, abs(p.x))) * step(p.y, 0.28);
   c = mix(c, vec3(0.32), 1.0 - smoothstep(0.024, 0.034, abs(p.y - 0.05)));
   gl_FragColor = vec4(c * a, a);
+}`
+
+/* The instant camera of the printing style, drawn flat with a little shading. */
+const CAMERA_FRAG = /* glsl */`
+precision highp float; varying vec2 vUv; ${COLOR}
+float disc(vec2 p, float r){ return 1.0 - smoothstep(-0.012, 0.012, length(p) - r); }
+float box(vec2 p, vec2 b, float r){ return 1.0 - smoothstep(-0.012, 0.012, sdBox(p, b, r)); }
+void main(){
+  vec2 p = (vUv - 0.5) * vec2(7.0, 4.0);
+  float body = box(p, vec2(3.1, 1.6), 0.34);
+  float shade = (1.0 - smoothstep(-0.45, 0.45, sdBox(p + vec2(-0.08, 0.2), vec2(3.0, 1.5), 0.4))) * 0.45;
+  vec3 c = vec3(0.95, 0.93, 0.88) * (0.88 + 0.08 * p.y);
+  c = mix(c, vec3(0.13, 0.12, 0.13), step(1.28, p.y));
+  c = mix(c, vec3(0.03), box(p - vec2(0.0, 1.47), vec2(2.75, 0.06), 0.05));
+  float sx = p.x + 2.1;
+  if (abs(sx) < 0.4 && p.y < 1.28) {
+    float k = floor((sx + 0.4) / 0.16);
+    c = k < 1.0 ? vec3(0.22, 0.55, 0.80) : k < 2.0 ? vec3(0.30, 0.66, 0.38) : k < 3.0 ? vec3(0.96, 0.78, 0.22) : k < 4.0 ? vec3(0.94, 0.50, 0.18) : vec3(0.82, 0.18, 0.22);
+  }
+  vec2 q = p - vec2(0.0, -0.15);
+  c = mix(c, c * 0.7, disc(q + vec2(-0.03, 0.09), 1.2));
+  c = mix(c, vec3(0.16, 0.15, 0.16), disc(q, 1.1));
+  c = mix(c, vec3(0.28), disc(q, 0.92)); c = mix(c, vec3(0.08), disc(q, 0.84));
+  c = mix(c, vec3(0.10, 0.16, 0.30) + 0.18 * max(0.0, q.y + 0.2), disc(q, 0.56));
+  c = mix(c, vec3(0.75, 0.85, 1.0), 0.75 * disc(q - vec2(-0.2, 0.22), 0.12));
+  c = mix(c, vec3(0.14), box(p - vec2(2.1, 0.62), vec2(0.52, 0.34), 0.1));
+  c = mix(c, vec3(0.93, 0.95, 0.90), box(p - vec2(2.1, 0.62), vec2(0.43, 0.25), 0.05));
+  c = mix(c, vec3(0.80, 0.15, 0.20), disc(p - vec2(2.1, -0.6), 0.27));
+  float a = body + shade * (1.0 - body);
+  gl_FragColor = vec4(toLin(c) * body, a);
 }`
 
 const QUAD_VERT = /* glsl */`
@@ -234,6 +280,9 @@ export class Engine {
     this.rope = new THREE.Mesh(line, plain(ROPE_FRAG))
     this.rope.frustumCulled = false; this.rope.renderOrder = 5
     this.group.add(this.rope)
+    this.printer = new THREE.Mesh(new THREE.PlaneGeometry(7, 4), plain(CAMERA_FRAG))
+    this.printer.position.y = SLOT_Y - 1.47; this.printer.renderOrder = 3900
+    this.group.add(this.printer)
     this.pegGeo = new THREE.PlaneGeometry(0.26, 0.86); this.pegMat = plain(PEG_FRAG)
     this.pool = Array.from({ length: POOL }, () => this.#makeCard(geo))
 
@@ -263,11 +312,11 @@ export class Engine {
 
   #makeCard(geo) {
     const v2 = () => ({ value: new THREE.Vector2(1, 1) }), f = (v = 0) => ({ value: v })
-    const shared = { uSize: v2(), uRadius: f(0.1), uBend: f() }
+    const shared = { uSize: v2(), uRadius: f(0.1), uBend: f(), uClip: f(-1e3) }
     const face = {
       ...shared, uWin: v2(), uTex: v2(), uPan: v2(), uWinY: f(), uSoft: f(), uMargin: f(0.05), uBack: f(),
       uAlpha: f(1), uExposure: f(1), uGlare: f(), uGlarePos: f(), uEdge: f(), uPaperK: f(1), uCapY: f(), uSeed: f(),
-      uSat: f(1), uCon: f(1), uFade: f(), uGrain: f(), uGloss: f(1),
+      uSat: f(1), uCon: f(1), uFade: f(), uGrain: f(), uGloss: f(1), uDevelop: f(1),
       uPaper: { value: new THREE.Vector3(1, 1, 1) }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uInk: { value: new THREE.Vector3() },
       map: { value: this.blank }, paper: { value: this.paper }, caption: { value: this.blank },
     }
@@ -304,7 +353,7 @@ export class Engine {
     const f = FIT[mode], s = Math.min(1, vw / f.ref) * f.s
     g.scale.setScalar(s * zoom)
     g.position.set(mode === 'deck' ? 0.3 * s : 0, f.y ?? -5 + 5 * s, 0)
-    this.rope.visible = mode === 'jemur'
+    this.rope.visible = mode === 'jemur'; this.printer.visible = mode === 'cetak'
     return { k: Math.min(f.h / fmt.h, f.maxW / fmt.w), half: vw / 2 / (s * zoom) }
   }
 
@@ -313,7 +362,7 @@ export class Engine {
     const { renderer: R, camera } = this
     const fmt = FORMATS[cfg.format]
     const { k, half } = this.#layout(cfg.mode, fmt, cfg.zoom)
-    const o = { depth: cfg.depth, w: fmt.w * k, h: fmt.h * k, half }
+    const o = { depth: cfg.depth, w: fmt.w * k, h: fmt.h * k, wy: (fmt.h / 2 - fmt.top - fmt.wh / 2) * k, half }
     const sh = cfg.shutter
 
     const at = (tt) => poses(cfg.mode, P, tt, cfg.count, o)
@@ -324,7 +373,7 @@ export class Engine {
       for (const c of at(t + sh / 2)) {
         const b = a.get(c.key)
         if (!b) continue
-        const m = Math.hypot(c.x - b.x, c.y - b.y, (c.z - b.z) * 0.3) + (Math.abs(c.rz - b.rz) + Math.abs(c.ry - b.ry)) * 2.2
+        const m = Math.hypot(c.x - b.x, c.y - b.y, (c.z - b.z) * 0.3) + (Math.abs(c.rz - b.rz) + Math.abs(c.ry - b.ry) + Math.abs(c.size - b.size)) * 2.2
         travel.set(c.key, m)
         maxTravel = Math.max(maxTravel, m)
       }
@@ -361,10 +410,11 @@ export class Engine {
       const { node, face, shadow, s, m, edges, peg } = card
       node.position.set(c.x, c.y, c.z)
       node.rotation.set(c.rx, c.ry, c.rz)
-      node.scale.setScalar(k)
+      node.scale.setScalar(k * c.size)
       const photo = cfg.getPhoto(c)
       // each sub-sample is softened by about the gap to the next one, which hides stepping
-      const soft = (0.55 * (travel.get(c.key) || 0) / N + c.defocus * cfg.depth) / k
+      const soft = (0.55 * (travel.get(c.key) || 0) / N + c.defocus * cfg.depth) / (k * c.size)
+      face.uClip.value = c.clip / k; face.uDevelop.value = c.develop
       face.uSize.value.set(fmt.w, fmt.h)
       face.uWin.value.set(fmt.ww, fmt.wh)
       face.uWinY.value = fmt.h / 2 - fmt.top - fmt.wh / 2

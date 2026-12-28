@@ -61,8 +61,8 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: 92px 420px 
 .tabs button { flex: 1; min-height: 44px; font-weight: 550; }
 .tabs button:hover { background: var(--rose); }
 .tabs [aria-pressed="true"] { background: #fff; color: var(--cherry); font-weight: 650; }
-.filters { display: flex; flex-wrap: wrap; gap: 6px; }
-.filters button { flex: none; min-width: 48px; min-height: 44px; padding: 0 12px; font-size: 14px; font-weight: 550; border: 1.5px solid var(--line); border-radius: 22px; white-space: nowrap; }
+.filters { display: flex; flex-wrap: wrap; gap: 4px; }
+.filters button { flex: none; min-width: 46px; min-height: 44px; padding: 0 8px; font-size: 14px; font-weight: 550; border: 1.5px solid var(--line); border-radius: 22px; white-space: nowrap; }
 .filters button:hover { background: var(--blush); }
 .filters [aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
 .chosen { font-size: 14px; color: var(--soft); margin-bottom: -10px; }
@@ -219,6 +219,7 @@ dialog h2 { font: 400 27px/1.35 var(--hand); margin-bottom: 14px; }
   .rail button { flex: 1 1 0; min-width: 0; min-height: 54px; gap: 2px; font-size: 12px; }
   .theme-bar { top: -14px; margin: -14px -16px -8px; padding: 10px 16px 8px; gap: 8px; }
   .filters { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px; padding: 0 16px; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .filters button { padding: 0 12px; }
   .filters::-webkit-scrollbar { display: none; }
   .themes { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 12px 10px; }
   .themes button { font-size: 13px; }

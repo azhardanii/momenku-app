@@ -45,6 +45,18 @@ const state = {
     spiral: template({ backdrop: '#e9c9cf', paper: '#fbfbfa', ink: '#a3202a', dial: 'off', texts: [text('Naik turun', { color: '#8c1420' })] }),
     dinding: template({ format: 'square', backdrop: 'putih', paper: '#fbfbfa', dial: 'off', texts: [] }),
     rolodeks: template({ format: 'wide', backdrop: '#3e4f3c', dial: 'off', texts: [text(`Arsip ${YEAR}`, { font: 'bodoni' })] }),
+    kocok: template({ backdrop: '#1f5a41', paper: '#fbfbfa', dial: 'off', texts: [text('Kocok kenangan')] }),
+    buku: template({ backdrop: 'kraft', filter: 'hangat', dial: 'off', texts: [text(`Album ${YEAR}`, { color: '#171615', font: 'tinta', size: 6.5 })] }),
+    hujan: template({ format: 'square', backdrop: '#5f7f9e', paper: '#fbfbfa', dial: 'off', texts: [text('Hujan kenangan', { layer: 'front', font: 'bodoni', color: '#14233a' })] }),
+    slot: template({ backdrop: '#5a1f4a', paper: '#fbfbfa', dial: 'off', hold: 0.8, texts: [] }),
+    globe: template({ format: 'square', backdrop: '#0f3b44', paper: '#fbfbfa', dial: 'off', texts: [text('Keliling dunia')] }),
+    kubus: template({ format: 'square', backdrop: '#c98b5a', paper: '#fbfbfa', dial: 'off', texts: [text('Segala sisi', { font: 'bodoni' })] }),
+    orbit: template({ format: 'square', backdrop: 'bintang', paper: '#fbfbfa', dial: 'off', texts: [text('Pusat semestaku')] }),
+    ledak: template({ format: 'square', backdrop: '#e2592b', paper: '#fbfbfa', filter: 'pesta', capFont: 'spidol', dial: 'off', texts: [text('BOOM!', { font: 'tebal' })] }),
+    angin: template({ backdrop: 'langit', paper: '#fbfbfa', filter: 'pudar', dial: 'off', texts: [text('Terbawa angin', { color: '#24324f' })] }),
+    zoom: template({ format: 'square', backdrop: 'putih', paper: '#fbfbfa', dial: 'off', texts: [text('Lebih dalam', { color: '#171615', font: 'bodoni' })] }),
+    cetak: template({ format: 'square', backdrop: '#e8b7a2', paper: '#fbfbfa', dial: 'off', hold: 0.7, texts: [text('Cekrek!', { font: 'spidol', color: '#8c1420' })] }),
+    mozaik: template({ format: 'square', backdrop: 'linen', paper: '#fbfbfa', dial: 'off', texts: [text(`Semua ${YEAR}`, { color: '#171615' })] }),
   },
 }
 const S = () => state.t[state.mode]
@@ -476,7 +488,7 @@ function jumpTo(i) {
 /* ---------- steps ---------- */
 
 const COLORS = { '#ffffff': 'Putih', '#171615': 'Hitam', '#c4161f': 'Merah', '#e6bd2c': 'Kuning', '#24324f': 'Biru tua' }
-const GROUPS = { semua: 'Semua', tumpuk: 'Tumpuk', jajar: 'Berjajar', ruang: '3D', klip: 'Video' }
+const GROUPS = { semua: 'Semua', tumpuk: 'Tumpuk', jajar: 'Berjajar', ruang: '3D', efek: 'Efek', klip: 'Video' }
 const TEMPLATES = {
   deck: ['Tumpukan', 'Foto terbang satu per satu', 'tumpuk'],
   wheel: ['Kipas', 'Foto berputar bergantian', 'ruang'],
@@ -491,6 +503,18 @@ const TEMPLATES = {
   spiral: ['Spiral', 'Foto naik memutar seperti tangga', 'ruang'],
   dinding: ['Dinding', 'Tiga baris foto berlawanan arah', 'jajar'],
   rolodeks: ['Rolodeks', 'Kartu arsip jatuh ke depan', 'tumpuk'],
+  cetak: ['Cetak', 'Keluar dari kamera lalu muncul gambarnya', 'efek'],
+  zoom: ['Zoom', 'Masuk ke foto di dalam foto', 'efek'],
+  ledak: ['Ledakan', 'Foto meledak lalu berkumpul lagi', 'efek'],
+  buku: ['Buku', 'Halaman album dibuka satu per satu', 'tumpuk'],
+  orbit: ['Orbit', 'Foto kecil mengitari foto utama', 'ruang'],
+  slot: ['Slot', 'Tiga gulungan berputar lalu berhenti', 'jajar'],
+  globe: ['Globe', 'Bola dunia dari foto', 'ruang'],
+  kubus: ['Kubus', 'Berputar dari sisi ke sisi', 'ruang'],
+  mozaik: ['Mozaik', 'Semua foto tampil, satu membesar', 'jajar'],
+  angin: ['Angin', 'Foto melayang tertiup angin', 'efek'],
+  kocok: ['Kocok', 'Kartu dikocok ke bawah tumpukan', 'tumpuk'],
+  hujan: ['Hujan', 'Foto berjatuhan dari atas', 'efek'],
 }
 
 let loops = [], loopStep = 0
@@ -541,9 +565,9 @@ function checkMiniCache() {
   if (miniCache.media !== media) miniCache = { media, loops: {}, looks: {} }
 }
 function loopFrames(mode) {
-  const n = 24, span = (to) => Array.from({ length: n }, (_, i) => to * i / n)
+  const n = mode === 'video' ? 24 : 18, span = (to) => Array.from({ length: n }, (_, i) => to * i / n)
   return miniCache.loops[mode] ||= miniatures([{
-    mode, times: (sch, s) => span(mode === 'video' ? sch.dur / 2 : 2 * (s.hold + MOVE[mode] / s.speed)),
+    mode, times: (sch, s) => span(mode === 'video' ? sch.dur / 2 : (s.hold + MOVE[mode] / s.speed)),
   }], ...THUMB)[0]
 }
 function lookStill(id) {
