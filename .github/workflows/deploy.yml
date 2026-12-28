@@ -1,0 +1,79 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Pull requests cancel their older runs; a publish in progress always finishes.
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Check the build is one self-contained file
+        run: |
+          test "$(find dist -type f | wc -l)" -eq 1
+          test "$(stat -c %s dist/index.html)" -gt 500000
+      - uses: actions/upload-artifact@v7
+        with:
+          name: site
+          path: dist
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: site
+          path: site
+      # gh-pages holds only the latest build, so it is replaced each time.
+      - name: Publish to gh-pages
+        working-directory: site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          touch .nojekyll
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "deploy: $GITHUB_SHA"
+          gh auth setup-git
+          git push --force "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" gh-pages
+      - name: Wait until the live site serves this build
+        run: |
+          url="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/"
+          for i in $(seq 40); do
+            if curl -fsS "$url?v=$GITHUB_SHA-$i" -o live.html && cmp -s live.html site/index.html; then
+              echo "Live: $url"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::The live site does not serve this build yet"
+          exit 1
