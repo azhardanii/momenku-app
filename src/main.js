@@ -8,7 +8,7 @@ import { gsap } from 'gsap'
 import { icon } from './icons.js'
 import { readClip } from './clip.js'
 import { Engine, FILTERS, FORMATS, makeTexture } from './engine.js'
-import { buildSchedule, ManualTrack, mod } from './motion.js'
+import { buildSchedule, ManualTrack, mod, MOVE } from './motion.js'
 import { BACKDROPS, canvas, drawBackdrop, paperTexture, SAMPLE_COUNT, sampleClipFrame, samplePhoto } from './art.js'
 import { captionCanvas, drawDial, drawTexts, FONTS, fontString, loadFonts } from './overlay.js'
 import { Sound } from './sound.js'
@@ -35,6 +35,16 @@ const state = {
     deck: template({ format: 'square', backdrop: 'gunung', dial: 'off', ending: 'rewind', texts: [text(`${YEAR} dalam foto`)] }),
     wheel: template({ backdrop: 'plaid', texts: [text(`Cerita ${YEAR}`)] }),
     video: template({ backdrop: 'kraft', dial: 'titik', dialColor: '#171615', texts: [text('Momen\nkecil', { color: '#171615', x: 0.95, y: 0.1, align: 'right', layer: 'front' })], clipCaption: 'sore di laut' }),
+    karusel: template({ backdrop: 'langit', paper: '#fbfbfa', dial: 'off', texts: [text(`Putaran ${YEAR}`, { color: '#24324f' })] }),
+    sampul: template({ format: 'square', backdrop: 'hitam', paper: '#fbfbfa', dial: 'off', texts: [text('Koleksi foto', { font: 'bodoni' })] }),
+    pita: template({ backdrop: 'kuning', paper: '#1d1c1b', ink: '#f3efe7', capFont: 'spidol', dial: 'off', texts: [text(`ROL ${YEAR}`, { font: 'tebal', color: '#171615' })] }),
+    tebar: template({ format: 'square', backdrop: 'kayu', filter: 'hangat', dial: 'off', texts: [text('Di meja kita')] }),
+    jemur: template({ backdrop: 'linen', paper: '#fbfbfa', filter: 'pudar', dial: 'off', texts: [text('Baru dicetak', { color: '#171615', font: 'tinta', size: 6.5 })] }),
+    lorong: template({ format: 'square', backdrop: '#24324f', paper: '#fbfbfa', dial: 'off', texts: [text('Lorong waktu')] }),
+    balik: template({ format: 'square', backdrop: 'merah', capFont: 'spidol', filter: 'pesta', hold: 0.7, dial: 'off', texts: [text('Coba balik', { font: 'spidol' })] }),
+    spiral: template({ backdrop: '#e9c9cf', paper: '#fbfbfa', ink: '#a3202a', dial: 'off', texts: [text('Naik turun', { color: '#8c1420' })] }),
+    dinding: template({ format: 'square', backdrop: 'putih', paper: '#fbfbfa', dial: 'off', texts: [] }),
+    rolodeks: template({ format: 'wide', backdrop: '#3e4f3c', dial: 'off', texts: [text(`Arsip ${YEAR}`, { font: 'bodoni' })] }),
   },
 }
 const S = () => state.t[state.mode]
@@ -80,7 +90,7 @@ function setAuto(on) {
 const limit = (p) => (state.mode === 'video' ? Math.max(0, Math.min(count() - 1, p)) : p)
 function step(dir) {
   setAuto(false)
-  track.push(time, limit(Math.round(track.target) + dir), (state.mode === 'wheel' ? 0.6 : 0.52) / S().speed, state.mode)
+  track.push(time, limit(Math.round(track.target) + dir), (MOVE[state.mode] || 0.52) / S().speed, state.mode)
 }
 
 /* ---------- render config ---------- */
@@ -466,10 +476,21 @@ function jumpTo(i) {
 /* ---------- steps ---------- */
 
 const COLORS = { '#ffffff': 'Putih', '#171615': 'Hitam', '#c4161f': 'Merah', '#e6bd2c': 'Kuning', '#24324f': 'Biru tua' }
+const GROUPS = { semua: 'Semua', tumpuk: 'Tumpuk', jajar: 'Berjajar', ruang: '3D', klip: 'Video' }
 const TEMPLATES = {
-  deck: ['Tumpukan', 'Foto terbang satu per satu'],
-  wheel: ['Kipas', 'Foto berputar bergantian'],
-  video: ['Klip', 'Satu video, banyak jejak'],
+  deck: ['Tumpukan', 'Foto terbang satu per satu', 'tumpuk'],
+  wheel: ['Kipas', 'Foto berputar bergantian', 'ruang'],
+  video: ['Klip', 'Satu video, banyak jejak', 'klip'],
+  karusel: ['Karusel', 'Berputar melingkar seperti komidi', 'ruang'],
+  sampul: ['Sampul', 'Berjajar miring, satu di tengah', 'jajar'],
+  tebar: ['Tebar', 'Foto jatuh berserakan di meja', 'tumpuk'],
+  jemur: ['Jemuran', 'Dijepit di tali dan berayun', 'jajar'],
+  lorong: ['Lorong', 'Terbang maju melewati foto', 'ruang'],
+  pita: ['Pita film', 'Meluncur miring seperti rol film', 'jajar'],
+  balik: ['Balik', 'Satu kartu besar yang membalik', 'tumpuk'],
+  spiral: ['Spiral', 'Foto naik memutar seperti tangga', 'ruang'],
+  dinding: ['Dinding', 'Tiga baris foto berlawanan arah', 'jajar'],
+  rolodeks: ['Rolodeks', 'Kartu arsip jatuh ke depan', 'tumpuk'],
 }
 
 let loops = [], loopStep = 0
@@ -480,38 +501,84 @@ setInterval(() => {
   for (const { c, frames } of loops) if (c.isConnected) c.getContext('2d').drawImage(frames[loopStep % frames.length], 0, 0)
 }, 70)
 
-let miniCache = {}, sampleReady = false
-function templateStep() {
-  const W = 200, H = 250
-  const cards = Object.fromEntries(Object.keys(TEMPLATES).map((k) => [k, canvas(W, H)]))
-  const looks = Object.fromEntries(Object.keys(LOOKS).map((k) => [k, canvas(W, H)]))
-  const box = el('div', { className: 'templates', role: 'group', 'aria-label': 'Template' })
-  for (const [k, [label, hint]] of Object.entries(TEMPLATES)) {
-    const b = el('button', { type: 'button', 'aria-pressed': k === state.mode }, cards[k], el('strong', {}, label), el('span', {}, hint))
-    b.onclick = () => openTemplate(k)
+let miniCache = {}, sampleReady = false, themeTab = 'gerak', themeGroup = 'semua', previewRun = 0
+const THUMB = [160, 200]
+
+function chips(name, cls, options, value, set) {
+  const box = el('div', { className: cls, role: 'group', 'aria-label': name })
+  for (const [k, label] of Object.entries(options)) {
+    const b = el('button', { type: 'button', 'aria-pressed': k === value, onclick: () => set(k) }, label)
+    b.dataset.k = `${cls}-${k}`
     box.append(b)
   }
-  setTimeout(() => {
-    if (exporting || !sampleReady || state.tab !== 'template') return
-    const media = photos.slice(0, 6).map((p) => p.id).join() + clip.sample + clip.w + clip.frames.length
-    if (miniCache.media !== media) miniCache = { media, looks: {} }
-    if (!miniCache.loops) {
-      const span = (n, to) => Array.from({ length: n }, (_, i) => to * i / n)
-      const made = miniatures(Object.keys(TEMPLATES).map((mode) => ({
-        mode, times: (sch, s) => (mode === 'video' ? span(30, sch.dur / 2) : span(30, 2 * (s.hold + 0.6) / s.speed)),
-      })), W, H)
-      miniCache.loops = Object.fromEntries(Object.keys(TEMPLATES).map((k, i) => [k, made[i]]))
-    }
-    loops = Object.keys(TEMPLATES).map((k) => ({ c: cards[k], frames: miniCache.loops[k] }))
-    for (const { c, frames } of loops) c.getContext('2d').drawImage(frames[0], 0, 0)
-    miniCache.looks[state.mode] ||= miniatures(Object.values(LOOKS).map((l) => ({ mode: state.mode, over: lookSettings(l), times: () => [state.mode === 'video' ? 0.9 : 0] })), W, H)
-    miniCache.looks[state.mode].forEach(([f], i) => Object.values(looks)[i].getContext('2d').drawImage(f, 0, 0))
-  }, 30)
+  return box
+}
+function themeGrid(name, items, value, set) {
+  const box = el('div', { className: 'themes', role: 'group', 'aria-label': name })
+  for (const { id, label, hint, art } of items) {
+    const b = el('button', { type: 'button', 'aria-pressed': id === value, title: hint || label, onclick: () => set(id, b, box) }, art, el('span', {}, label))
+    b.dataset.k = id
+    box.append(b)
+  }
+  return box
+}
+
+/* Previews are made one per tick, the visible ones only, so the panel opens at once
+   and stays responsive. A newer panel stops the older run. */
+function fillPreviews(jobs) {
+  const run = ++previewRun
+  const next = () => {
+    if (run !== previewRun || exporting || !sampleReady || state.tab !== 'template') return
+    const job = jobs.shift()
+    if (!job) return
+    job()
+    setTimeout(next, 12)
+  }
+  setTimeout(next, 30)
+}
+function checkMiniCache() {
+  const media = photos.map((p) => p.id).join() + clip.sample + clip.w + clip.frames.length
+  if (miniCache.media !== media) miniCache = { media, loops: {}, looks: {} }
+}
+function loopFrames(mode) {
+  const n = 24, span = (to) => Array.from({ length: n }, (_, i) => to * i / n)
+  return miniCache.loops[mode] ||= miniatures([{
+    mode, times: (sch, s) => span(mode === 'video' ? sch.dur / 2 : 2 * (s.hold + MOVE[mode] / s.speed)),
+  }], ...THUMB)[0]
+}
+function lookStill(id) {
+  const looks = miniCache.looks[state.mode] ||= {}
+  return looks[id] ||= miniatures([{ mode: state.mode, over: lookSettings(LOOKS[id]), times: () => [state.mode === 'video' ? 0.9 : 0] }], ...THUMB)[0][0]
+}
+
+function templateStep() {
+  checkMiniCache()
+  loops = []
+  const again = (set) => (k) => { set(k); renderPanel(); $('body').scrollTop = 0 }
+  const tabs = chips('Bagian tema', 'tabs', { gerak: `Gerakan (${Object.keys(TEMPLATES).length})`, warna: `Warna (${Object.keys(LOOKS).length})` }, themeTab, again((k) => { themeTab = k }))
+  const art = () => canvas(...THUMB)
+
+  if (themeTab === 'warna') {
+    const items = Object.entries(LOOKS).map(([id, l]) => ({ id, label: l.label, art: art() }))
+    fillPreviews(items.map(({ id, art }) => () => art.getContext('2d').drawImage(lookStill(id), 0, 0)))
+    return [
+      el('div', { className: 'theme-bar' }, tabs),
+      themeGrid('Warna siap pakai', items, activeLook(), (id, b, box) => { press(box, b); applyLook(id) }),
+      el('p', { className: 'note' }, 'Latar, warna, dan filter langsung berganti. Gerakannya tetap.'),
+    ]
+  }
+  const items = Object.entries(TEMPLATES).filter(([, t]) => themeGroup === 'semua' || t[2] === themeGroup)
+    .map(([id, [label, hint]]) => ({ id, label, hint, art: art() }))
+  fillPreviews(items.map(({ id, art }) => () => {
+    const frames = loopFrames(id)
+    art.getContext('2d').drawImage(frames[0], 0, 0)
+    loops.push({ c: art, frames })
+  }))
+  const [label, hint] = TEMPLATES[state.mode]
   return [
-    box,
-    section('Gaya siap pakai',
-      thumbs('Gaya siap pakai', Object.entries(LOOKS).map(([id, l]) => ({ id, label: l.label, art: looks[id] })), activeLook(), applyLook, 'wide'),
-      el('p', { className: 'note' }, 'Latar, warna, dan filter langsung berganti. Semua bisa kamu ubah lagi nanti.')),
+    el('div', { className: 'theme-bar' }, tabs, chips('Jenis gerakan', 'filters', GROUPS, themeGroup, again((k) => { themeGroup = k }))),
+    el('p', { className: 'chosen' }, el('strong', {}, label), ` ${hint}`),
+    themeGrid('Gerakan', items, state.mode, openTemplate),
   ]
 }
 
@@ -521,7 +588,7 @@ function photoStep() {
   if (state.mode === 'video') return [
     dropZone(clip.sample ? 'Pilih satu klip' : 'Ganti klip', 'Atau seret ke sini. Dipakai maksimal 10 detik pertama.', pickClip),
     section('Tulisan di kartu', el('input', { className: 'input', 'aria-label': 'Tulisan di kartu', value: S().clipCaption, maxLength: 40, oninput: (e) => { S().clipCaption = e.target.value; refreshCaptions([]); touch() } })),
-    el('p', { className: 'note' }, 'Mau pakai banyak foto? Pilih template Tumpukan atau Kipas.'),
+    el('p', { className: 'note' }, 'Mau pakai banyak foto? Pilih gerakan selain Klip di langkah Tema.'),
   ]
   const p = photos[state.selected], frame = FORMATS[S().format]
   const place = (from, to) => { photos.splice(to, 0, ...photos.splice(from, 1)); state.selected = to; jumpTo(to); touch(); renderPanel() }
@@ -675,7 +742,7 @@ function motionStep() {
 }
 
 const STEPS = {
-  template: { label: 'Template', title: 'Pilih gerakannya', lead: 'Tiga cara menampilkan foto. Ketuk untuk mencoba.', build: templateStep },
+  template: { label: 'Tema', title: 'Pilih tema', lead: 'Ketuk satu untuk langsung mencobanya.', build: templateStep },
   foto: { label: 'Foto', title: 'Masukkan fotomu', lead: 'Foto tetap di perangkatmu, tidak dikirim ke mana pun.', build: photoStep },
   latar: { label: 'Latar', title: 'Pasang latar', lead: 'Kertas, kain, warna, atau foto sendiri.', build: backdropStep },
   gaya: { label: 'Gaya', title: 'Atur gaya kartu', lead: 'Filter foto, bentuk bingkai, dan warna kertas.', build: styleStep },
@@ -689,8 +756,12 @@ function renderPanel() {
   const video = state.mode === 'video' && state.tab === 'foto'
   $('panel-title').textContent = video ? 'Masukkan klipmu' : step.title
   $('panel-lead').textContent = video ? 'Klip tetap di perangkatmu, tidak dikirim ke mana pun.' : step.lead
+  const held = body.contains(document.activeElement) ? document.activeElement.dataset.k : null
   body.replaceChildren(...step.build().filter(Boolean))
   body.scrollTop = y
+  const chip = body.querySelector('.filters [aria-pressed="true"]')
+  if (chip) chip.parentNode.scrollLeft = chip.offsetLeft - (chip.parentNode.clientWidth - chip.offsetWidth) / 2
+  if (held) body.querySelector(`[data-k="${held}"]`)?.focus({ preventScroll: true })
   const after = ORDER[ORDER.indexOf(state.tab) + 1]
   const name = after === 'foto' && state.mode === 'video' ? 'Klip' : STEPS[after]?.label
   $('next').textContent = after ? `Lanjut: ${name}` : 'Selesai, simpan hasilnya'

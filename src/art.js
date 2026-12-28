@@ -78,6 +78,25 @@ function linen(x, w, h) {
   noise(x, w, h, 9, 5)
 }
 
+function wood(x, w, h) {
+  const r = rng(23), n = 5, bw = w / n
+  for (let i = 0; i < n; i++) {
+    const tone = r() * 16 - 8, X = i * bw
+    x.fillStyle = `rgb(${112 + tone},${72 + tone * 0.8},${44 + tone * 0.6})`; x.fillRect(X, 0, bw + 1, h)
+    x.save(); x.beginPath(); x.rect(X, 0, bw, h); x.clip()
+    for (let j = 0; j < 46; j++) {
+      const px = X + r() * bw, sway = (r() - 0.5) * bw * 0.16
+      x.strokeStyle = j % 3 ? `rgba(44,22,8,${0.06 + r() * 0.16})` : `rgba(230,180,130,${r() * 0.12})`
+      x.lineWidth = w * (0.0008 + r() * 0.003)
+      x.beginPath(); x.moveTo(px, -5); x.bezierCurveTo(px + sway, h * 0.33, px - sway, h * 0.66, px + sway * 0.4, h + 5); x.stroke()
+    }
+    x.restore()
+    x.fillStyle = 'rgba(20,8,2,.6)'; x.fillRect(X, 0, Math.max(1, w * 0.003), h)
+  }
+  blotches(x, w, h, 44, 40, 0.05, '30,12,4', '255,215,170')
+  noise(x, w, h, 13, 5)
+}
+
 function plaid(x, w, h) {
   const u = w / 27
   // [colour, width] thread sequence, mirrored around both ends
@@ -127,6 +146,7 @@ function sky(x, w, h) {
 export const BACKDROPS = {
   gunung: { label: 'Gunung', draw: (x, w, h) => scene(x, w, h, SCENES[0]) },
   kraft: { label: 'Kraft', draw: kraft },
+  kayu: { label: 'Kayu', draw: wood },
   plaid: { label: 'Tartan', draw: plaid },
   linen: { label: 'Linen', draw: linen },
   gingham: { label: 'Gingham', draw: gingham },

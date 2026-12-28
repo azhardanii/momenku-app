@@ -1,19 +1,30 @@
 import * as THREE from 'three'
-import { poses } from './motion.js'
+import { poses, ropeY } from './motion.js'
 
 const VIEW_H = 10                       // world units across the stage height at z = 0
 const FOV = 28
-const POOL = 30
+const POOL = 40
 
 export const FORMATS = {
   mini:   { w: 3.9,  h: 6.22, ww: 3.33, wh: 4.49, top: 0.51,  r: 0.14 },
   square: { w: 5.49, h: 6.57, ww: 4.72, wh: 4.86, top: 0.375, r: 0.13 },
   wide:   { w: 7.0,  h: 5.4,  ww: 6.1,  wh: 3.95, top: 0.45,  r: 0.14 },
 }
+/* h, maxW: largest card. ref: stage width below which the scene shrinks. s: scale. y: centre. */
 const FIT = {
-  deck:  { h: 6.57, maxW: 5.9 },
-  wheel: { h: 6.22, maxW: 4.8 },
-  video: { h: 7.78, maxW: 5.6 },
+  deck:     { h: 6.57, maxW: 5.9, ref: 7.7, s: 0.9,  y: -0.45 },
+  wheel:    { h: 6.22, maxW: 4.8, ref: 6.4, s: 0.94 },
+  video:    { h: 7.78, maxW: 5.6, ref: 8.2, s: 0.84, y: -0.55 },
+  karusel:  { h: 5.4,  maxW: 4.6, ref: 7.6, s: 1,    y: -0.75 },
+  sampul:   { h: 6,    maxW: 5,   ref: 7.6, s: 1,    y: -0.4 },
+  pita:     { h: 5.6,  maxW: 5,   ref: 6.4, s: 1,    y: -0.35 },
+  tebar:    { h: 4.3,  maxW: 4,   ref: 6.8, s: 1,    y: -0.95 },
+  jemur:    { h: 5.8,  maxW: 5,   ref: 6.4, s: 1,    y: -0.2 },
+  lorong:   { h: 5.9,  maxW: 5.2, ref: 6.8, s: 1,    y: -0.4 },
+  balik:    { h: 7,    maxW: 6.1, ref: 7.6, s: 1,    y: -0.45 },
+  spiral:   { h: 4.3,  maxW: 3.7, ref: 7,   s: 1,    y: -0.6 },
+  dinding:  { h: 3.7,  maxW: 3.7, ref: 6,   s: 1,    y: -0.3 },
+  rolodeks: { h: 5.6,  maxW: 6.4, ref: 7.6, s: 1,    y: -0.9 },
 }
 
 export const FILTERS = {
@@ -62,7 +73,8 @@ void main(){
   float a = 1.0 - smoothstep(-aa, aa, d);
   if (a <= 0.001) discard;
 
-  vec3 n = normalize(vN);
+  bool back = !gl_FrontFacing;
+  vec3 n = normalize(vN) * (back ? -1.0 : 1.0);
   float lit = mix(0.2, 1.0, smoothstep(-0.32, 0.6, dot(n, normalize(vec3(-0.5, 0.42, 0.78)))));
 
   vec4 pt = texture2D(paper, vP * 0.17 + uSeed);
@@ -72,7 +84,7 @@ void main(){
 
   if (uEdge > 0.5) {
     col *= 0.62;
-  } else {
+  } else if (!back) {
     vec2 wp = vP - vec2(0.0, uWinY);
     float dw = sdBox(wp, uWin * 0.5, 0.07);
     float wa = 1.0 - smoothstep(-aa, aa, dw);
@@ -124,6 +136,29 @@ void main(){
   float d = sdBox(vP, uSize * 0.5, uRadius + uSoft * 0.5);
   float a = 1.0 - smoothstep(-uSoft, uSoft, d);
   gl_FragColor = vec4(0.0, 0.0, 0.0, a * a * uAlpha);
+}`
+
+/* A line for the hanging style, and the wooden peg that holds each print on it. */
+const PLAIN_VERT = /* glsl */`
+varying vec2 vUv;
+void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`
+const ROPE_FRAG = /* glsl */`
+precision highp float; varying vec2 vUv; ${COLOR}
+void main(){
+  float a = smoothstep(0.0, 0.2, vUv.y) * smoothstep(1.0, 0.8, vUv.y);
+  float twist = 0.72 + 0.28 * sin(vUv.x * 1600.0 + vUv.y * 5.0);
+  gl_FragColor = vec4(toLin(vec3(0.62, 0.50, 0.36)) * twist * (0.55 + 0.6 * vUv.y) * a, a);
+}`
+const PEG_FRAG = /* glsl */`
+precision highp float; varying vec2 vUv; ${COLOR}
+void main(){
+  vec2 p = (vUv - 0.5) * vec2(0.26, 0.86);
+  float d = sdBox(p, vec2(0.12, 0.42), 0.045), aa = max(fwidth(d), 1e-4);
+  float a = 1.0 - smoothstep(-aa, aa, d);
+  vec3 c = toLin(vec3(0.84, 0.66, 0.44)) * (0.8 + 0.3 * (1.0 - smoothstep(-0.12, 0.12, p.x)));
+  c *= 1.0 - 0.6 * (1.0 - smoothstep(0.004, 0.012, abs(p.x))) * step(p.y, 0.28);
+  c = mix(c, vec3(0.32), 1.0 - smoothstep(0.024, 0.034, abs(p.y - 0.05)));
+  gl_FragColor = vec4(c * a, a);
 }`
 
 const QUAD_VERT = /* glsl */`
@@ -193,6 +228,13 @@ export class Engine {
     this.scene.add(this.bg, this.behind, this.group)
 
     const geo = new THREE.PlaneGeometry(1, 1, 14, 14)
+    const line = new THREE.PlaneGeometry(40, 0.09, 120, 1), at = line.attributes.position
+    for (let i = 0; i < at.count; i++) at.setY(i, at.getY(i) + ropeY(at.getX(i)))
+    const plain = (frag) => new THREE.ShaderMaterial({ vertexShader: PLAIN_VERT, fragmentShader: frag, side: THREE.DoubleSide, ...premult })
+    this.rope = new THREE.Mesh(line, plain(ROPE_FRAG))
+    this.rope.frustumCulled = false; this.rope.renderOrder = 5
+    this.group.add(this.rope)
+    this.pegGeo = new THREE.PlaneGeometry(0.26, 0.86); this.pegMat = plain(PEG_FRAG)
     this.pool = Array.from({ length: POOL }, () => this.#makeCard(geo))
 
     this.addQuad = quad(/* glsl */`
@@ -236,10 +278,11 @@ export class Engine {
     const s = new THREE.Mesh(geo, mat(SHADOW_FRAG, shadow))
     const edges = [0.075, 0.04].map((b) => new THREE.Mesh(geo, mat(CARD_FRAG, { ...face, uEdge: f(1), uBack: f(b) })))
     const m = new THREE.Mesh(geo, mat(CARD_FRAG, face))
-    node.add(s, ...edges, m)
+    const peg = new THREE.Mesh(this.pegGeo, this.pegMat)
+    node.add(s, ...edges, m, peg)
     node.children.forEach((c) => { c.frustumCulled = false })
     this.group.add(node)
-    return { node, s, edges, m, face, shadow }
+    return { node, s, edges, m, peg, face, shadow }
   }
 
   setSize(w, h) {
@@ -258,22 +301,19 @@ export class Engine {
   #layout(mode, fmt, zoom) {
     const vw = VIEW_H * this.w / this.h
     const g = this.group
-    let s, y
-    if (mode === 'deck') { s = Math.min(1, vw / 7.7) * 0.9; y = -0.45 }
-    else if (mode === 'wheel') { s = Math.min(1, vw / 6.4) * 0.94; y = -5 + 5 * s }
-    else { s = Math.min(1, vw / 8.2) * 0.84; y = -0.55 }
+    const f = FIT[mode], s = Math.min(1, vw / f.ref) * f.s
     g.scale.setScalar(s * zoom)
-    g.position.set(mode === 'deck' ? 0.3 * s : 0, y, 0)
-    const f = FIT[mode]
-    return Math.min(f.h / fmt.h, f.maxW / fmt.w)
+    g.position.set(mode === 'deck' ? 0.3 * s : 0, f.y ?? -5 + 5 * s, 0)
+    this.rope.visible = mode === 'jemur'
+    return { k: Math.min(f.h / fmt.h, f.maxW / fmt.w), half: vw / 2 / (s * zoom) }
   }
 
   /* cfg: { mode, count, format, zoom, depth, shutter, filter, paper, paperK, ink, gloss, getPhoto(pose) } */
   render(P, t, cfg, { samples } = {}) {
     const { renderer: R, camera } = this
     const fmt = FORMATS[cfg.format]
-    const k = this.#layout(cfg.mode, fmt, cfg.zoom)
-    const o = { depth: cfg.depth }
+    const { k, half } = this.#layout(cfg.mode, fmt, cfg.zoom)
+    const o = { depth: cfg.depth, w: fmt.w * k, h: fmt.h * k, half }
     const sh = cfg.shutter
 
     const at = (tt) => poses(cfg.mode, P, tt, cfg.count, o)
@@ -318,7 +358,7 @@ export class Engine {
       const c = list[i]
       card.node.visible = !!c && c.alpha > 0.002
       if (!card.node.visible) return
-      const { node, face, shadow, s, m, edges } = card
+      const { node, face, shadow, s, m, edges, peg } = card
       node.position.set(c.x, c.y, c.z)
       node.rotation.set(c.rx, c.ry, c.rz)
       node.scale.setScalar(k)
@@ -356,6 +396,7 @@ export class Engine {
       edges[0].visible = edges[1].visible = turned
       const ro = 10 + Math.round(c.order * 40)
       s.renderOrder = ro; edges[0].renderOrder = ro + 1; edges[1].renderOrder = ro + 2; m.renderOrder = ro + 3
+      peg.visible = c.peg; peg.renderOrder = ro + 4; peg.position.set(0, fmt.h / 2 - 0.12 / k, 0.02)
     })
   }
 }
