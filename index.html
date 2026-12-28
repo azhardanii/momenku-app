@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Momenku: album polaroid 3D</title>
+  <meta name="description" content="Ubah foto dan klipmu jadi animasi polaroid 3D, lalu simpan sebagai video.">
+  <link rel="icon" href="data:,">
+</head>
+<body>
+  <header class="top">
+    <h1>Momenku</h1>
+    <div class="top-actions">
+      <button class="quiet" id="undo" type="button" disabled></button>
+      <button class="main" id="save" type="button"></button>
+    </div>
+  </header>
+
+  <main>
+    <nav class="rail" id="rail" aria-label="Langkah"></nav>
+
+    <section class="panel" aria-labelledby="panel-title">
+      <div class="panel-head">
+        <h2 id="panel-title"></h2>
+        <p id="panel-lead"></p>
+      </div>
+      <div class="body" id="body"></div>
+      <div class="panel-foot"><button class="next" id="next" type="button"></button></div>
+    </section>
+
+    <section class="stage-side" aria-label="Pratinjau">
+      <div class="aspects" id="aspects" role="group" aria-label="Bentuk hasil"></div>
+      <div class="stage" id="stage">
+        <canvas id="view" width="800" height="1000" tabindex="0" role="application" aria-label="Pratinjau animasi. Panah kiri dan kanan untuk ganti kartu, spasi untuk putar atau jeda."></canvas>
+        <p class="drop" aria-hidden="true">Lepas di sini</p>
+      </div>
+      <div class="transport">
+        <button class="quiet" id="shuffle" type="button"></button>
+        <div class="player">
+          <button class="round" id="prev" type="button" aria-label="Kartu sebelumnya"></button>
+          <button class="round big" id="play" type="button"></button>
+          <button class="round" id="forward" type="button" aria-label="Kartu berikutnya"></button>
+        </div>
+        <button class="quiet" id="full" type="button"></button>
+      </div>
+      <div class="notice">
+        <p id="status" role="status"></p>
+        <progress id="busy" max="1" value="0" aria-label="Kemajuan" hidden></progress>
+        <button class="link" id="upload" type="button" hidden></button>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="saver" aria-labelledby="saver-title">
+    <h2 id="saver-title"></h2>
+    <div id="saver-body"></div>
+  </dialog>
+
+  <input type="file" id="file" aria-label="Pilih berkas" multiple hidden>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
